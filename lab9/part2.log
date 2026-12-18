@@ -1,0 +1,359 @@
+--------------
+SELECT DATABASE() AS current_db, @@autocommit, @@transaction_isolation
+--------------
+
++------------+--------------+-------------------------+
+| current_db | @@autocommit | @@transaction_isolation |
++------------+--------------+-------------------------+
+| rlms_perf  |            1 | REPEATABLE-READ         |
++------------+--------------+-------------------------+
+1 row in set (0.002 sec)
+
+--------------
+SET @rid   = (SELECT MAX(resId) + 1 FROM Reservation)
+--------------
+
+Query OK, 0 rows affected (0.012 sec)
+
+--------------
+SET @src   = (SELECT resId FROM Reserves GROUP BY resId HAVING COUNT(*) >= 2 ORDER BY resId LIMIT 1)
+--------------
+
+Query OK, 0 rows affected (0.003 sec)
+
+--------------
+SET @maker = (SELECT madeByPid FROM Reservation WHERE resId = @src)
+--------------
+
+Query OK, 0 rows affected (0.000 sec)
+
+--------------
+SET @proj  = (SELECT projectCode FROM Reservation WHERE resId = @src)
+--------------
+
+Query OK, 0 rows affected (0.000 sec)
+
+--------------
+SET @ps    = (SELECT plannedStart FROM Reservation WHERE resId = @src)
+--------------
+
+Query OK, 0 rows affected (0.000 sec)
+
+--------------
+SET @pe    = (SELECT plannedEnd FROM Reservation WHERE resId = @src)
+--------------
+
+Query OK, 0 rows affected (0.000 sec)
+
+--------------
+SET @u1    = (SELECT MIN(serialNo) FROM Reserves WHERE resId = @src)
+--------------
+
+Query OK, 0 rows affected (0.000 sec)
+
+--------------
+SET @u2    = (SELECT MAX(serialNo) FROM Reserves WHERE resId = @src)
+--------------
+
+Query OK, 0 rows affected (0.000 sec)
+
+--------------
+SELECT @rid AS new_resId, @src AS source_res, @maker AS maker, @proj AS project, @ps AS plannedStart, @pe AS plannedEnd, @u1 AS unit1, @u2 AS unit2
+--------------
+
++-----------+------------+-------+---------+---------------------+---------------------+---------+---------+
+| new_resId | source_res | maker | project | plannedStart        | plannedEnd          | unit1   | unit2   |
++-----------+------------+-------+---------+---------------------+---------------------+---------+---------+
+|   1200001 |          1 | 24881 | P00737  | 2026-08-17 20:00:00 | 2026-08-19 14:00:00 | U010026 | U017697 |
++-----------+------------+-------+---------+---------------------+---------------------+---------+---------+
+1 row in set (0.000 sec)
+
+--------------
+SELECT 'TASK 1: failing creation' AS section
+--------------
+
++--------------------------+
+| section                  |
++--------------------------+
+| TASK 1: failing creation |
++--------------------------+
+1 row in set (0.000 sec)
+
+--------------
+START TRANSACTION
+--------------
+
+Query OK, 0 rows affected (0.001 sec)
+
+--------------
+INSERT INTO Reservation (resId, submissionTS, plannedStart, plannedEnd, purpose, status, madeByPid, projectCode, approverPid)
+VALUES (@rid, CURRENT_TIMESTAMP, @ps, @pe, 'Benchmark runs', 'Pending', @maker, @proj, NULL)
+--------------
+
+Query OK, 1 row affected (0.012 sec)
+
+--------------
+INSERT INTO Reserves (resId, serialNo) VALUES (@rid, @u1)
+--------------
+
+Query OK, 1 row affected (0.003 sec)
+
+--------------
+INSERT INTO Reserves (resId, serialNo) VALUES (@rid, 'U99')
+--------------
+
+ERROR 1452 (23000) at line 18: Cannot add or update a child row: a foreign key constraint fails (`rlms_perf`.`reserves`, CONSTRAINT `reserves_ibfk_2` FOREIGN KEY (`serialNo`) REFERENCES `equipmentunit` (`serialNo`))
+--------------
+SELECT 'before ROLLBACK' AS moment
+--------------
+
++-----------------+
+| moment          |
++-----------------+
+| before ROLLBACK |
++-----------------+
+1 row in set (0.000 sec)
+
+--------------
+SELECT COUNT(*) FROM Reservation WHERE resId = @rid
+--------------
+
++----------+
+| COUNT(*) |
++----------+
+|        1 |
++----------+
+1 row in set (0.000 sec)
+
+--------------
+SELECT COUNT(*) FROM Reserves    WHERE resId = @rid
+--------------
+
++----------+
+| COUNT(*) |
++----------+
+|        1 |
++----------+
+1 row in set (0.000 sec)
+
+--------------
+ROLLBACK
+--------------
+
+Query OK, 0 rows affected (0.005 sec)
+
+--------------
+SELECT 'after ROLLBACK' AS moment
+--------------
+
++----------------+
+| moment         |
++----------------+
+| after ROLLBACK |
++----------------+
+1 row in set (0.000 sec)
+
+--------------
+SELECT COUNT(*) FROM Reservation WHERE resId = @rid
+--------------
+
++----------+
+| COUNT(*) |
++----------+
+|        0 |
++----------+
+1 row in set (0.000 sec)
+
+--------------
+SELECT COUNT(*) FROM Reserves    WHERE resId = @rid
+--------------
+
++----------+
+| COUNT(*) |
++----------+
+|        0 |
++----------+
+1 row in set (0.000 sec)
+
+--------------
+SELECT 'TASK 2: successful creation' AS section
+--------------
+
++-----------------------------+
+| section                     |
++-----------------------------+
+| TASK 2: successful creation |
++-----------------------------+
+1 row in set (0.000 sec)
+
+--------------
+START TRANSACTION
+--------------
+
+Query OK, 0 rows affected (0.000 sec)
+
+--------------
+INSERT INTO Reservation (resId, submissionTS, plannedStart, plannedEnd, purpose, status, madeByPid, projectCode, approverPid)
+VALUES (@rid, CURRENT_TIMESTAMP, @ps, @pe, 'Benchmark runs', 'Pending', @maker, @proj, NULL)
+--------------
+
+Query OK, 1 row affected (0.000 sec)
+
+--------------
+INSERT INTO Reserves (resId, serialNo) VALUES (@rid, @u1)
+--------------
+
+Query OK, 1 row affected (0.000 sec)
+
+--------------
+INSERT INTO Reserves (resId, serialNo) VALUES (@rid, @u2)
+--------------
+
+Query OK, 1 row affected (0.001 sec)
+
+--------------
+COMMIT
+--------------
+
+Query OK, 0 rows affected (0.001 sec)
+
+--------------
+SELECT * FROM Reservation WHERE resId = @rid
+--------------
+
++---------+---------------------+---------------------+---------------------+----------------+---------+-----------+-------------+-------------+
+| resId   | submissionTS        | plannedStart        | plannedEnd          | purpose        | status  | madeByPid | projectCode | approverPid |
++---------+---------------------+---------------------+---------------------+----------------+---------+-----------+-------------+-------------+
+| 1200001 | 2026-12-18 23:31:06 | 2026-08-17 20:00:00 | 2026-08-19 14:00:00 | Benchmark runs | Pending |     24881 | P00737      |        NULL |
++---------+---------------------+---------------------+---------------------+----------------+---------+-----------+-------------+-------------+
+1 row in set (0.000 sec)
+
+--------------
+SELECT * FROM Reserves WHERE resId = @rid
+--------------
+
++---------+----------+
+| resId   | serialNo |
++---------+----------+
+| 1200001 | U010026  |
+| 1200001 | U017697  |
++---------+----------+
+2 rows in set (0.000 sec)
+
+--------------
+SELECT COUNT(*) FROM Reservation WHERE resId = @rid
+--------------
+
++----------+
+| COUNT(*) |
++----------+
+|        1 |
++----------+
+1 row in set (0.000 sec)
+
+--------------
+SELECT COUNT(*) FROM Reserves    WHERE resId = @rid
+--------------
+
++----------+
+| COUNT(*) |
++----------+
+|        2 |
++----------+
+1 row in set (0.000 sec)
+
+--------------
+SELECT 'TASK 3: trigger effect' AS section
+--------------
+
++------------------------+
+| section                |
++------------------------+
+| TASK 3: trigger effect |
++------------------------+
+1 row in set (0.000 sec)
+
+--------------
+SELECT s.labId, s.consId INTO @lab, @cons
+FROM Stocks s
+WHERE s.quantityOnHand >= 5
+  AND NOT EXISTS (SELECT 1 FROM Consumes c WHERE c.resId = @src AND c.labId = s.labId AND c.consId = s.consId)
+LIMIT 1
+--------------
+
+Query OK, 1 row affected (0.009 sec)
+
+--------------
+SELECT @src AS reservation, @lab AS labId, @cons AS consId
+--------------
+
++-------------+-------+--------+
+| reservation | labId | consId |
++-------------+-------+--------+
+|           1 |     1 |      1 |
++-------------+-------+--------+
+1 row in set (0.000 sec)
+
+--------------
+SELECT quantityOnHand FROM Stocks WHERE labId = @lab AND consId = @cons
+--------------
+
++----------------+
+| quantityOnHand |
++----------------+
+|        1153.00 |
++----------------+
+1 row in set (0.000 sec)
+
+--------------
+START TRANSACTION
+--------------
+
+Query OK, 0 rows affected (0.000 sec)
+
+--------------
+INSERT INTO Consumes (resId, labId, consId, quantityUsed) VALUES (@src, @lab, @cons, 5.00)
+--------------
+
+Query OK, 1 row affected (0.005 sec)
+
+--------------
+SELECT quantityOnHand FROM Stocks WHERE labId = @lab AND consId = @cons
+--------------
+
++----------------+
+| quantityOnHand |
++----------------+
+|        1148.00 |
++----------------+
+1 row in set (0.000 sec)
+
+--------------
+ROLLBACK
+--------------
+
+Query OK, 0 rows affected (0.000 sec)
+
+--------------
+SELECT quantityOnHand FROM Stocks WHERE labId = @lab AND consId = @cons
+--------------
+
++----------------+
+| quantityOnHand |
++----------------+
+|        1153.00 |
++----------------+
+1 row in set (0.000 sec)
+
+--------------
+SELECT COUNT(*) FROM Consumes WHERE resId = @src AND labId = @lab AND consId = @cons
+--------------
+
++----------+
+| COUNT(*) |
++----------+
+|        0 |
++----------+
+1 row in set (0.000 sec)
+
+Bye

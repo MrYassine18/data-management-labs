@@ -1,0 +1,56 @@
+Reading table information for completion of table and column names
+You can turn off this feature to get a quicker startup with -A
+
+Welcome to the MySQL monitor.  Commands end with ; or \g.
+Your MySQL connection id is 16
+Server version: 26.10.0 Homebrew
+
+Copyright (c) 2000, 2026, Oracle and/or its affiliates.
+
+Oracle is a registered trademark of Oracle Corporation and/or its
+affiliates. Other names may be trademarks of their respective
+owners.
+
+Type 'help;' or '\h' for help. Type '\c' to clear the current input statement.
+
+mysql> START TRANSACTION;
+Query OK, 0 rows affected (0.001 sec)
+
+mysql> UPDATE Stocks SET quantityOnHand = quantityOnHand - 1 WHERE labId = 1 AND consId = 2;
+Query OK, 0 rows affected (0.003 sec)
+Rows matched: 0  Changed: 0  Warnings: 0
+
+mysql> UPDATE Stocks SET quantityOnHand = quantityOnHand - 1 WHERE labId = 1 AND consId = 1;
+Query OK, 1 row affected (18.502 sec)
+Rows matched: 1  Changed: 1  Warnings: 0
+
+mysql> ROLLBACK;
+Query OK, 0 rows affected (0.030 sec)
+
+mysql> SET @lab = (SELECT labId FROM Stocks GROUP BY labId HAVING COUNT(*) >= 2 ORDER BY labId LIMIT 1);
+Query OK, 0 rows affected (0.001 sec)
+
+mysql> SET @c1 = (SELECT MIN(consId) FROM Stocks WHERE labId = @lab);
+Query OK, 0 rows affected (0.000 sec)
+
+mysql> SET @c2 = (SELECT MAX(consId) FROM Stocks WHERE labId = @lab);
+Query OK, 0 rows affected (0.000 sec)
+
+mysql> SELECT @lab, @c1, @c2, @c1 <> @c2 AS two_rows;
++------+------+------+----------+
+| @lab | @c1  | @c2  | two_rows |
++------+------+------+----------+
+|    1 |    1 |  499 |        1 |
++------+------+------+----------+
+1 row in set (0.000 sec)
+
+mysql> START TRANSACTION;
+Query OK, 0 rows affected (0.000 sec)
+
+mysql> UPDATE Stocks SET quantityOnHand = quantityOnHand - 1 WHERE labId = @lab AND consId = @c2;
+Query OK, 1 row affected (0.002 sec)
+Rows matched: 1  Changed: 1  Warnings: 0
+
+mysql> UPDATE Stocks SET quantityOnHand = quantityOnHand - 1 WHERE labId = @lab AND consId = @c1;
+ERROR 1213 (40001): Deadlock found when trying to get lock; try restarting transaction
+mysql> notee
